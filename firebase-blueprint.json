@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered or guest learner profile, role, permissions, and gamification progress.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "bn"] },
+        "role": { "type": "string", "enum": ["guest", "user", "admin", "super_admin"] },
+        "permissions": { "type": "array" },
+        "xp": { "type": "integer" },
+        "streakCount": { "type": "integer" },
+        "hearts": { "type": "integer" },
+        "completedLessons": { "type": "array" },
+        "lastStudyDate": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "preferredLanguage", "role", "xp", "streakCount", "hearts", "status", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "PII-free public ranking projection for signed-in learners.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "xp": { "type": "integer" },
+        "streakCount": { "type": "integer" },
+        "completedCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "xp", "streakCount", "completedCount", "updatedAt"]
+    },
+    "QuizCategory": {
+      "title": "QuizCategory",
+      "description": "Bilingual Islamic learning category.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "descriptionBn": { "type": "string" },
+        "iconName": { "type": "string" },
+        "iconUrl": { "type": "string" },
+        "orderIndex": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleEn", "orderIndex", "active", "createdAt", "updatedAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Bite-sized level inside a category.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "descriptionBn": { "type": "string" },
+        "levelNumber": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "orderIndex": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["categoryId", "titleEn", "levelNumber", "xpReward", "published", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Interactive quiz question with bilingual text, Arabic, reference, and explanation.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "type": { "type": "string", "enum": ["MULTIPLE_CHOICE", "TRUE_FALSE", "FILL_BLANK"] },
+        "questionEn": { "type": "string" },
+        "questionBn": { "type": "string" },
+        "arabicText": { "type": "string" },
+        "optionsEn": { "type": "array" },
+        "optionsBn": { "type": "array" },
+        "correctIndex": { "type": "integer" },
+        "correctAnswerEn": { "type": "string" },
+        "correctAnswerBn": { "type": "string" },
+        "explanationEn": { "type": "string" },
+        "explanationBn": { "type": "string" },
+        "referenceSource": { "type": "string" },
+        "referenceTextEn": { "type": "string" },
+        "referenceTextBn": { "type": "string" },
+        "orderIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lessonId", "type", "questionEn", "createdAt", "updatedAt"]
+    },
+    "DailyHadith": {
+      "title": "DailyHadith",
+      "description": "Daily Hadith, Quranic Ayah, or Dua card.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["HADITH", "AYAH", "DUA"] },
+        "topic": { "type": "string" },
+        "arabicText": { "type": "string" },
+        "textEn": { "type": "string" },
+        "textBn": { "type": "string" },
+        "explanationEn": { "type": "string" },
+        "explanationBn": { "type": "string" },
+        "referenceSource": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "active", "createdAt", "updatedAt"]
+    },
+    "ProphetStory": {
+      "title": "ProphetStory",
+      "description": "Bilingual Prophet or Sahabi story with chapters and lessons.",
+      "type": "object",
+      "properties": {
+        "prophetNameEn": { "type": "string" },
+        "prophetNameBn": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "summaryEn": { "type": "string" },
+        "summaryBn": { "type": "string" },
+        "primaryReference": { "type": "string" },
+        "chapters": { "type": "array" },
+        "keyLessonsEn": { "type": "array" },
+        "keyLessonsBn": { "type": "array" },
+        "orderIndex": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["prophetNameEn", "titleEn", "chapters", "orderIndex", "active", "createdAt", "updatedAt"]
+    },
+    "BookmarkItem": {
+      "title": "BookmarkItem",
+      "description": "User's private Knowledge Vault saved item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "arabicText": { "type": "string" },
+        "contentEn": { "type": "string" },
+        "contentBn": { "type": "string" },
+        "referenceSource": { "type": "string" },
+        "note": { "type": "string" },
+        "sourceType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sourceType", "createdAt", "updatedAt"]
+    },
+    "AiChatSession": {
+      "title": "AiChatSession",
+      "description": "User's private AI Mufti conversation metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "language": { "type": "string" },
+        "contextSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "language", "createdAt", "updatedAt"]
+    },
+    "AiChatMessage": {
+      "title": "AiChatMessage",
+      "description": "Single message in an AI Mufti conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sender": { "type": "string", "enum": ["user", "mufti"] },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sender", "text", "createdAt"]
+    },
+    "NoticeItem": {
+      "title": "NoticeItem",
+      "description": "Admin notice or special quiz challenge.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "bodyEn": { "type": "string" },
+        "bodyBn": { "type": "string" },
+        "type": { "type": "string" },
+        "targetCategoryId": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "active", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app notification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "messageEn": { "type": "string" },
+        "messageBn": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "UserProfile", "description": "Private user profiles and role/permissions" },
+    "/leaderboard/{uid}": { "schema": "LeaderboardEntry", "description": "Public PII-free XP leaderboard" },
+    "/categories/{categoryId}": { "schema": "QuizCategory", "description": "Quiz categories" },
+    "/lessons/{lessonId}": { "schema": "Lesson", "description": "Quiz lessons" },
+    "/questions/{questionId}": { "schema": "QuizQuestion", "description": "Quiz questions" },
+    "/dailyHadiths/{hadithId}": { "schema": "DailyHadith", "description": "Daily Hadith, Ayah and Dua cards" },
+    "/prophetStories/{storyId}": { "schema": "ProphetStory", "description": "Stories of the Prophets and Sahaba" },
+    "/bookmarks/{bookmarkId}": { "schema": "BookmarkItem", "description": "User Knowledge Vault bookmarks" },
+    "/aiChats/{chatId}": { "schema": "AiChatSession", "description": "AI Mufti chat sessions" },
+    "/aiChats/{chatId}/messages/{messageId}": { "schema": "AiChatMessage", "description": "AI Mufti chat messages" },
+    "/notices/{noticeId}": { "schema": "NoticeItem", "description": "Notices and quiz challenges" },
+    "/notifications/{notificationId}": { "schema": "NotificationItem", "description": "In-app notifications" }
+  }
+}

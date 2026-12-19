@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "79747475318",
+    "firebase_url": "https://islamic-trivia-bb947-default-rtdb.firebaseio.com",
+    "project_id": "islamic-trivia-bb947",
+    "storage_bucket": "islamic-trivia-bb947.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:79747475318:android:d49d7bcb64a0800cacbc57",
+        "android_client_info": {
+          "package_name": "com.QuranPath.Islamic_Quiz"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDus7OWW_iVCpJ15P4EbZLJH_xsKK-6FhE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

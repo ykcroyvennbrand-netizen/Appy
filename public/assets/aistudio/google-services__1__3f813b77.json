@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "911630596407",
+    "firebase_url": "https://islamic-c2b15-default-rtdb.firebaseio.com",
+    "project_id": "islamic-c2b15",
+    "storage_bucket": "islamic-c2b15.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:911630596407:android:c28a3c7b1d19511a4282b2",
+        "android_client_info": {
+          "package_name": "com.kholos.Islamic_Quiz"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "911630596407-6qsfs903krhq4ugq7qq66lb56hac6ln8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtGU_Cp6nhB2RPlw4GSQ2vXETCwXK5gIs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "911630596407-6qsfs903krhq4ugq7qq66lb56hac6ln8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

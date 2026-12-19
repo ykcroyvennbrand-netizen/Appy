@@ -1,0 +1,279 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.uid == 'piceQeEFxLZfpIfDX1ILN8BsQD02';
+    }
+
+    function callerUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        callerUserDoc().role in ['admin', 'super_admin']
+      );
+    }
+
+    function hasAdminPermission(perm) {
+      return isSuperAdmin() || (
+        isAdmin() &&
+        'permissions' in callerUserDoc() &&
+        callerUserDoc().permissions.hasAny([perm])
+      );
+    }
+
+    function isValidUserCreate(data, uid) {
+      let allowedRoles = uid == 'piceQeEFxLZfpIfDX1ILN8BsQD02'
+        ? ['super_admin']
+        : ['guest', 'user'];
+      return data.keys().hasAll(['name', 'preferredLanguage', 'role', 'xp', 'streakCount', 'hearts', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['name', 'email', 'photoURL', 'preferredLanguage', 'role', 'permissions', 'xp', 'streakCount', 'hearts', 'completedLessons', 'lastStudyDate', 'status', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+             data.preferredLanguage in ['en', 'bn'] &&
+             data.role in allowedRoles &&
+             (!('permissions' in data) || (data.permissions is list && (uid == 'piceQeEFxLZfpIfDX1ILN8BsQD02' || data.permissions.size() == 0))) &&
+             data.xp is int && data.xp == 0 &&
+             data.streakCount is int && data.streakCount == 0 &&
+             data.hearts is int && data.hearts >= 0 && data.hearts <= 5 &&
+             (!('completedLessons' in data) || (data.completedLessons is list && data.completedLessons.size() <= 500)) &&
+             (!('lastStudyDate' in data) || (data.lastStudyDate is string && data.lastStudyDate.size() <= 20)) &&
+             data.status is string && data.status.size() <= 30 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserSelfUpdate(data) {
+      let guestUpgradeAllowed = existing().role == 'guest' && data.role in ['guest', 'user'];
+      let roleUnchanged = data.role == existing().role;
+      let superAdminSelf = isSuperAdmin() && data.role == 'super_admin';
+      return data.name is string && data.name.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+             data.preferredLanguage in ['en', 'bn'] &&
+             (roleUnchanged || guestUpgradeAllowed || superAdminSelf) &&
+             (isSuperAdmin() || !('permissions' in data) || data.permissions == existing().permissions) &&
+             data.xp is int && data.xp >= 0 &&
+             data.streakCount is int && data.streakCount >= 0 &&
+             data.hearts is int && data.hearts >= 0 && data.hearts <= 5 &&
+             (!('completedLessons' in data) || (data.completedLessons is list && data.completedLessons.size() <= 500)) &&
+             (!('lastStudyDate' in data) || (data.lastStudyDate is string && data.lastStudyDate.size() <= 20)) &&
+             data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Users collection (PII protected; users cannot escalate role or permissions)
+    match /users/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(uid) && request.auth.uid == uid && isValidUserCreate(incoming(), uid);
+      allow update: if isSignedIn() && isValidId(uid) && (
+        (
+          request.auth.uid == uid &&
+          isValidUserSelfUpdate(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'email', 'photoURL', 'preferredLanguage', 'role', 'permissions',
+            'xp', 'streakCount', 'hearts', 'completedLessons', 'lastStudyDate', 'updatedAt'
+          ])
+        ) || (
+          isSuperAdmin() &&
+          uid != 'piceQeEFxLZfpIfDX1ILN8BsQD02' &&
+          incoming().role in ['user', 'admin'] &&
+          incoming().permissions is list && incoming().permissions.size() <= 20 &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'permissions', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+
+      match /readNotifications/{notifId} {
+        allow get, list: if isSignedIn() && request.auth.uid == uid;
+        allow create, update: if isSignedIn() && request.auth.uid == uid &&
+                                 incoming().keys().hasOnly(['readAt']) &&
+                                 incoming().readAt is timestamp && incoming().readAt <= request.time;
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Public PII-free leaderboard projection
+    match /leaderboard/{uid} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == uid && isValidId(uid) &&
+                               incoming().keys().hasOnly(['name', 'photoURL', 'xp', 'streakCount', 'completedCount', 'updatedAt']) &&
+                               incoming().name is string && incoming().name.size() <= 100 &&
+                               (!('photoURL' in incoming()) || (incoming().photoURL is string && incoming().photoURL.size() <= 1000)) &&
+                               (!('xp' in incoming()) || (incoming().xp is int && incoming().xp >= 0)) &&
+                               (!('streakCount' in incoming()) || (incoming().streakCount is int && incoming().streakCount >= 0)) &&
+                               (!('completedCount' in incoming()) || (incoming().completedCount is int && incoming().completedCount >= 0)) &&
+                               incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if false;
+    }
+
+    // Learning Categories
+    match /categories/{categoryId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (existing().active == true || hasAdminPermission('manage_categories'));
+      allow create: if hasAdminPermission('manage_categories') && isValidId(categoryId) &&
+                       incoming().titleEn is string && incoming().titleEn.size() <= 160 &&
+                       incoming().titleBn is string && incoming().titleBn.size() <= 160 &&
+                       incoming().active is bool &&
+                       incoming().orderIndex is int &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if hasAdminPermission('manage_categories') && isValidId(categoryId) &&
+                       incoming().titleEn is string && incoming().titleEn.size() <= 160 &&
+                       incoming().titleBn is string && incoming().titleBn.size() <= 160 &&
+                       incoming().active is bool &&
+                       incoming().orderIndex is int &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if hasAdminPermission('manage_categories') && isValidId(categoryId);
+    }
+
+    // Lessons
+    match /lessons/{lessonId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (existing().published == true || hasAdminPermission('manage_lessons'));
+      allow create, update: if hasAdminPermission('manage_lessons') && isValidId(lessonId) &&
+                               incoming().categoryId is string && incoming().categoryId.size() > 0 &&
+                               incoming().titleEn is string && incoming().titleEn.size() <= 200 &&
+                               incoming().published is bool &&
+                               incoming().levelNumber is int &&
+                               incoming().xpReward is int &&
+                               incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if hasAdminPermission('manage_lessons') && isValidId(lessonId);
+    }
+
+    // Questions
+    match /questions/{questionId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if hasAdminPermission('manage_questions') && isValidId(questionId) &&
+                               incoming().lessonId is string && incoming().lessonId.size() > 0 &&
+                               incoming().type in ['MULTIPLE_CHOICE', 'TRUE_FALSE', 'FILL_BLANK'] &&
+                               incoming().questionEn is string && incoming().questionEn.size() <= 1000 &&
+                               incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if hasAdminPermission('manage_questions') && isValidId(questionId);
+    }
+
+    // Daily Hadiths, Ayahs & Duas
+    match /dailyHadiths/{hadithId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (existing().active == true || hasAdminPermission('manage_hadiths'));
+      allow create, update: if hasAdminPermission('manage_hadiths') && isValidId(hadithId) &&
+                               incoming().type in ['HADITH', 'AYAH', 'DUA'] &&
+                               (!('topic' in incoming()) || (incoming().topic is string && incoming().topic.size() <= 120)) &&
+                               incoming().active is bool &&
+                               incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if hasAdminPermission('manage_hadiths') && isValidId(hadithId);
+    }
+
+    // Prophet & Nabi Stories (Admin-curated & published)
+    match /prophetStories/{storyId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (existing().active == true || hasAdminPermission('manage_stories') || hasAdminPermission('manage_lessons'));
+      allow create, update: if (hasAdminPermission('manage_stories') || hasAdminPermission('manage_lessons')) &&
+                               isValidId(storyId) &&
+                               incoming().prophetNameEn is string && incoming().prophetNameEn.size() > 0 && incoming().prophetNameEn.size() <= 160 &&
+                               incoming().titleEn is string && incoming().titleEn.size() <= 200 &&
+                               incoming().active is bool &&
+                               incoming().orderIndex is int &&
+                               incoming().chapters is list && incoming().chapters.size() <= 30 &&
+                               incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if (hasAdminPermission('manage_stories') || hasAdminPermission('manage_lessons')) && isValidId(storyId);
+    }
+
+    // Personal Knowledge Vault Bookmarks (strictly owner-scoped)
+    match /bookmarks/{bookmarkId} {
+      allow get, list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(bookmarkId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'sourceType', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isSignedIn() && isValidId(bookmarkId) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().note is string && incoming().note.size() <= 2000 &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt']) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isSignedIn() && isValidId(bookmarkId) && existing().userId == request.auth.uid;
+    }
+
+    // AI Mufti Chat Sessions & Messages (strictly owner-scoped)
+    match /aiChats/{chatId} {
+      allow get, list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(chatId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().title is string && incoming().title.size() <= 120 &&
+                       incoming().language in ['en', 'bn'] &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isSignedIn() && isValidId(chatId) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt', 'title']) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() && existing().userId == request.auth.uid;
+        allow create: if isSignedIn() && isValidId(messageId) &&
+                         incoming().userId == request.auth.uid &&
+                         get(/databases/$(database)/documents/aiChats/$(chatId)).data.userId == request.auth.uid &&
+                         incoming().sender in ['user', 'mufti'] &&
+                         incoming().text is string && incoming().text.size() > 0 && incoming().text.size() <= 12000 &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Notices & Challenges
+    match /notices/{noticeId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (existing().active == true || hasAdminPermission('manage_notices'));
+      allow create, update: if hasAdminPermission('manage_notices') && isValidId(noticeId) &&
+                               incoming().active is bool &&
+                               incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if hasAdminPermission('manage_notices') && isValidId(noticeId);
+    }
+
+    // Notifications (user-targeted or broadcast 'all')
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || existing().userId == 'all' || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || existing().userId == 'all' || isAdmin());
+      allow create: if (hasAdminPermission('manage_notices') || hasAdminPermission('manage_lessons')) &&
+                       isValidId(notificationId) &&
+                       incoming().userId is string &&
+                       incoming().read is bool &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if isSignedIn() && isValidId(notificationId) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+                       incoming().read is bool;
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+  }
+}
